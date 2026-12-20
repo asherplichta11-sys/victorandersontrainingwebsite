@@ -7,7 +7,7 @@
 <title>Book a session | Victory Sports Performance</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="training-pages.css">
-<style>.booking-form label[hidden] { display: none; }</style>
+<style>.booking-calendar { grid-template-columns: repeat(3, minmax(0, 1fr)); }</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -21,7 +21,7 @@
   <div class="wrap section booking-grid">
     <div class="booking-copy">
       <h1 id="booking-heading">Request a session</h1>
-      <p>November 23–25, 2026 has a special schedule with four one-hour sessions daily from 11 AM to 3 PM Eastern. Each session is limited to 10 athletes. Text your request and wait for Vic to confirm your spot. Regular training dates are Monday through Wednesday.</p>
+      <p>Training sessions are available Monday through Wednesday at 3:30, 4:30, and 5:30 p.m. Eastern. Text your request and wait for Vic to confirm your spot.</p>
     </div>
     <form class="booking-form" id="booking-form" aria-describedby="booking-help" hidden>
       <label>Your name <input name="clientName" autocomplete="name" maxlength="80" required></label>
@@ -42,17 +42,15 @@
       <div class="booking-calendar" id="booking-calendar" role="group" aria-label="Preferred date" aria-describedby="booking-days"></div>
       <input type="hidden" name="date">
       <p class="booking-help" id="booking-selection" role="status" hidden></p>
-      <label id="regular-time-label">Preferred time <input type="time" name="time" required></label>
-      <label id="special-time-label" hidden>Session time (Eastern)
-        <select name="session" required disabled>
-          <option value="">Choose a session</option>
-          <option value="11:00">11 AM–noon</option>
-          <option value="12:00">Noon–1 PM</option>
-          <option value="13:00">1–2 PM</option>
-          <option value="14:00">2–3 PM</option>
+      <label>Session time (Eastern)
+        <select name="time" required>
+          <option value="">Choose a time</option>
+          <option value="15:30">3:30 p.m.</option>
+          <option value="16:30">4:30 p.m.</option>
+          <option value="17:30">5:30 p.m.</option>
         </select>
       </label>
-      <p class="booking-help" id="booking-days">Choose November 23–25 for the special schedule, or an upcoming Monday, Tuesday, or Wednesday for regular training.</p>
+      <p class="booking-help" id="booking-days">Choose an upcoming Monday, Tuesday, or Wednesday.</p>
       <button class="button" type="submit">Open text message</button>
       <p class="booking-help" id="booking-help">Tap Send in your texting app, or <a href="tel:+15026413631">call 502-641-3631</a> to book.</p>
     </form>
@@ -69,9 +67,6 @@
   const planField = bookingForm.elements.namedItem('plan');
   const dateField = bookingForm.elements.namedItem('date');
   const timeField = bookingForm.elements.namedItem('time');
-  const sessionField = bookingForm.elements.namedItem('session');
-  const regularTimeLabel = document.querySelector('#regular-time-label');
-  const specialTimeLabel = document.querySelector('#special-time-label');
 
   const previousMonth = document.querySelector('#previous-month');
   const nextMonth = document.querySelector('#next-month');
@@ -88,19 +83,6 @@
       .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-');
   }
 
-  function isSpecialWeek(key) {
-    return key >= '2026-11-23' && key <= '2026-11-25';
-  }
-
-  function updateTimeFields() {
-    const special = isSpecialWeek(dateField.value);
-    sessionField.disabled = !special;
-    specialTimeLabel.hidden = !special;
-    timeField.disabled = special;
-    regularTimeLabel.hidden = special;
-    sessionField.value = '';
-  }
-
   function isBookable(date) {
     const weekday = date.getDay();
     const key = dateKey(date);
@@ -114,28 +96,28 @@
     monthLabel.textContent = monthFormat.format(shownMonth);
     previousMonth.disabled = dateKey(shownMonth).slice(0, 7) <= dateKey(new Date()).slice(0, 7);
     calendar.replaceChildren();
-    for (const weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    for (const weekday of ['Mon', 'Tue', 'Wed']) {
       const heading = document.createElement('span');
       heading.textContent = weekday;
       heading.setAttribute('aria-hidden', 'true');
       calendar.append(heading);
     }
 
-    const offset = (shownMonth.getDay() + 6) % 7;
     for (let day = 1; day <= days; day++) {
       const date = new Date(year, month, day, 12);
+      const weekday = date.getDay();
+      if (weekday < 1 || weekday > 3) continue;
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = day;
       button.disabled = !isBookable(date);
       button.setAttribute('aria-label', dayFormat.format(date));
       button.setAttribute('aria-pressed', String(dateField.value === dateKey(date)));
-      if (day === 1) button.style.gridColumnStart = offset + 1;
+      button.style.gridColumnStart = weekday;
       button.addEventListener('click', () => {
         calendar.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
         button.setAttribute('aria-pressed', 'true');
         dateField.value = dateKey(date);
-        updateTimeFields();
         selection.hidden = false;
         selection.textContent = 'Selected: ' + dayFormat.format(date) + ', ' + year;
       });
@@ -173,10 +155,7 @@
     const plan = planField.selectedOptions[0].textContent;
     const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' })
       .format(new Date(dateField.value + 'T12:00:00'));
-    const special = isSpecialWeek(dateField.value);
-    const [hour, minute] = timeField.value.split(':').map(Number);
-    const time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
-    const when = special ? sessionField.selectedOptions[0].textContent + ' Eastern' : time;
+    const when = timeField.selectedOptions[0].textContent + ' Eastern';
     const message = `Hi Victor, I'm ${name}. I'd like to book ${plan} on ${date} at ${when}. Is there a spot available?`;
     const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
